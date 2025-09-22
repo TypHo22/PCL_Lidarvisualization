@@ -11,23 +11,20 @@
 #include <pcl/visualization/pcl_visualizer.h>
 
 using namespace ydlidar;
+using namespace std;
 namespace sensor
 {
 
 YLidar_x4::YLidar_x4() :
     errCycle_(0),
-    scanCloud_(new pcl::PointCloud<pcl::PointXYZ>),
-    scanCloudIntensity_(new pcl::PointCloud<pcl::PointXYZI>),
-    scanCloudColoured_(new pcl::PointCloud<pcl::PointXYZRGBA>)
+    scanCloud_(new pcl::PointCloud<pcl::PointXYZ>)
 {
-    visuMode_ = visualization::VisualizationHandler::visuMode::NONE;
-
+    visu_.initPCLViewer("YLidar_x4");
+    //visu_.initCloudViewer("YLidar_x4");
 }
 
 void YLidar_x4::getSettings()
 {
-    std::cout<<"YLidar_x4::getSettings"<<std::endl;
-
     printf("__   ______  _     ___ ____    _    ____  \n");
     printf("\\ \\ / /  _ \\| |   |_ _|  _ \\  / \\  |  _ \\ \n");
     printf(" \\ V /| | | | |    | || | | |/ _ \\ | |_) | \n");
@@ -132,8 +129,6 @@ void YLidar_x4::getSettings()
 
     std::string input_frequency;
 
-    //float frequency = 8.0;
-
     while (ydlidar::os_isOk() && !isSingleChannel_) {
       printf("Please enter the lidar scan frequency[5-12]:");
       std::cin >> input_frequency;
@@ -150,7 +145,6 @@ void YLidar_x4::getSettings()
     if (!ydlidar::os_isOk()) {
       throw std::runtime_error("invalid scan frequency");
     }
-
 }
 
 void YLidar_x4::initSensor()
@@ -230,9 +224,6 @@ void YLidar_x4::initSensor()
 
 void YLidar_x4::scan()
 {
-
-    visuHandler_.initVisualizationHandler(visuMode_,"YLidar_x4");
-
     while (initSuccessfull_ && ydlidar::os_isOk() && errCycle_ < 3)
     {
       if (laser_.doProcessSimple(scan_))
@@ -259,121 +250,35 @@ void YLidar_x4::scan()
 
 void YLidar_x4::processScan()
 {
-    switch (visuMode_)
+    scanCloud_->reserve(scan_.points.size());
+    for(auto& sp : scan_.points)
     {
-        case(visualization::IVisualizationHandler::visuMode::NONE):
-        {
-            for(auto& sp : scan_.points)
-            {
-              pcl::PointXYZ p = polar2cartesian(sp.range,sp.angle);
-              scanCloud_->points.push_back(p);
-              showScan();
-            }
-            scanCloud_->points.clear();
-            break;//fall through
-        }
-        case(visualization::IVisualizationHandler::visuMode::CLOUDVIEWER):
-        {
-            for(auto& sp : scan_.points)
-            {
-              pcl::PointXYZ p = polar2cartesian(sp.range,sp.angle);
-              scanCloud_->points.push_back(p);
-              showScan();
-            }
-            scanCloud_->points.clear();
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::PCLVISUALIZER):
-        {
-            for(auto& sp : scan_.points)
-            {
-              pcl::PointXYZ p = polar2cartesian(sp.range,sp.angle);
-              scanCloud_->points.push_back(p);
-              showScan();
-            }
-            scanCloud_->points.clear();
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::INTENSITY):
-        {
-            for(auto& sp : scan_.points)
-            {
-              pcl::PointXYZI p = polar2cartesian(sp.range,sp.angle,sp.intensity);
-              scanCloudIntensity_->points.push_back(p);
-              showScan();
-            }
-            scanCloudIntensity_->points.clear();
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::RANGE):
-        {
-            //Ylidar does not provide overloade of < operator
-            auto rangeComp = [](const LaserPoint& a, const LaserPoint& b)
-            {
-                return a.range <= b.range;
-            };
-
-            const float farest = std::max_element(scan_.points.begin(),scan_.points.end(), rangeComp)->range;
-
-            for(auto& sp : scan_.points)
-            {
-              pcl::PointXYZRGBA p = polar2cartesian(sp.range,sp.angle,farest, 255.0f);
-              scanCloudColoured_->points.push_back(p);
-
-              showScan();
-            }
-            scanCloudColoured_->points.clear();
-            break;
-        }
-
+        pcl::PointXYZ p = polar2cartesian(sp.range,sp.angle);
+        scanCloud_->points.push_back(p);
+        
     }
-
     showScan();
+    scanCloud_->points.clear();
 }
 
 void YLidar_x4::showScan()
 {
-    switch (visuMode_)
+    visu_.renderPCL(scanCloud_);
+    std::string points;
+/*
+    for(const auto& p : scanCloud_->points)
     {
-        case(visualization::IVisualizationHandler::visuMode::NONE):
-        {
-            std::string points;
-
-            for(const auto& p : scanCloud_->points)
-            {
-                points.append("X: ");
-                points.append(std::to_string(p.x));
-                points.append(" Y: ");
-                points.append(std::to_string(p.y));
-                points.append(" Z: ");
-                points.append(std::to_string(p.z));
-                points.append("\n");
-            }
-            std::cout<<points<<std::endl;
-            std::cout<<"Points scanned: "<< points.size()<<std::endl;
-            break;//fall through
-        }
-        case(visualization::IVisualizationHandler::visuMode::CLOUDVIEWER):
-        {
-            visuHandler_.renderCloud(scanCloud_);
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::PCLVISUALIZER):
-        {
-            visuHandler_.renderPCL(scanCloud_);
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::INTENSITY):
-        {
-            visuHandler_.renderPCLIntensity(scanCloudIntensity_);
-            break;
-        }
-        case(visualization::IVisualizationHandler::visuMode::RANGE):
-        {
-            visuHandler_.renderPCLRGBA(scanCloudColoured_);
-            break;
-        }
+        points.append("X: ");
+        points.append(std::to_string(p.x));
+        points.append(" Y: ");
+        points.append(std::to_string(p.y));
+        points.append(" Z: ");
+        points.append(std::to_string(p.z));
+        points.append("\n");
     }
+    std::cout<<points<<std::endl;
+    std::cout<<"Points scanned: "<< points.size()<<std::endl;
+    */
 }
 
 

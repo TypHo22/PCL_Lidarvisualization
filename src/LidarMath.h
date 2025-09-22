@@ -34,11 +34,7 @@ template <typename T>
  */
 inline pcl::PointXYZ polar2cartesian(T range,T angle)
 {
-    pcl::PointXYZ p;
-    p.x = range * std::cos(angle);
-    p.y = range * std::sin(angle);
-    p.z = 0.0;
-    return p;
+    return pcl::PointXYZ(range * std::cos(angle), range * std::sin(angle), 0.0);
 }
 
 template <typename T>

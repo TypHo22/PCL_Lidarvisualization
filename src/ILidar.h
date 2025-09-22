@@ -4,7 +4,7 @@
 #include <pcl/point_types.h>
 #include <pcl/visualization/cloud_viewer.h>
 
-#include "src/Implementation/VisualizationHandler.h"
+#include "src/VisualizationHandler.h"
 
 namespace sensor
 {

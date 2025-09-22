@@ -6,14 +6,7 @@ namespace visualization
     {
         public:
 
-        enum struct visuMode
-        {
-            NONE,
-            CLOUDVIEWER,
-            PCLVISUALIZER,
-            INTENSITY,
-            RANGE
-        };
+
 
         virtual void initVisualizationHandler(visuMode visuMode, std::string name) = 0;
 
